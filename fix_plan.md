@@ -230,3 +230,17 @@ Zgłoszony błąd `cannot find symbol: MessageValidator / WebSocketDataHolder / 
 - Weryfikacja `mvn clean test` → PASS ✅ 2026-11-19.
 
 Jeśli błąd pojawi się ponownie w IDE: `Build → Rebuild Project` (pełny compile), ewentualnie `File → Invalidate Caches…`. Najpewniejsze uruchomienie: `mvn clean spring-boot:run -Dspring-boot.run.profiles=dev`.
+
+---
+
+## Naprawiony bug — live-sync: `saved_time` nieodświeżany w `postShoppingItem` ✅ 2026-12-09
+
+**Objaw:** dwa urządzenia zalogowane na to samo konto — zaznaczenie przedmiotu jako kupionego na jednym urządzeniu nie propagateuje się na drugie (checkbox się nie zaznacza). Zgłoszone i potwierdzone przez użytkownika 2026-12-09.
+
+**Przyczyna źródłowa:** `WebSocketShoppingItemService.postShoppingItem` (ścieżka UPDATE) jako jedyna z operacji CRUD nie ustawiała `shoppingItem.setSavedTime(savedTime)` — w odróżnieniu od `putShoppingItem`, `deleteShoppingItem` oraz wszystkich ścieżek w `WebSocketCategoryService` i `WebSocketAmountTypeService`. Efekt: w DB `bought=true`, ale `saved_time` pozostaje stary, więc `processForClient` na drugim kliencie odfiltruje encję (`savedTime.isAfter(userSavedTime)` = false) i update nigdy nie dociera.
+
+**Fix:** dodano `shoppingItem.setSavedTime(savedTime);` przed `toShoppingItemDto` w `postShoppingItem`.
+
+**Test:** rozszerzono `postShoppingItem_whenExists_updatesAndReturnsUpdate` w `WebSocketShoppingItemServiceTest` o asercje `isBetween(before, after)` na `savedTime` encji oraz równość z wartością w zwracanym DTO.
+
+**Weryfikacja:** `mvn test` → 84/84, BUILD SUCCESS ✅ 2026-12-09. Ręczna weryfikacja dwóch urządzeń tego samego konta (zaznaczenie na A → zaznaczenie na B w ~1 s) czeka na uruchomiony backend.

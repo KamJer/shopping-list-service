@@ -142,6 +142,7 @@ class WebSocketShoppingItemServiceTest {
                 .amount(1.0)
                 .bought(false)
                 .deleted(false)
+                .savedTime(LocalDateTime.of(2020, 1, 1, 0, 0))
                 .build();
 
         ShoppingItemDto dto = ShoppingItemDto.builder()
@@ -165,13 +166,20 @@ class WebSocketShoppingItemServiceTest {
         when(categoryRepository.findCategoryByUserNameAndCategoryId("tester", 2L))
                 .thenReturn(Optional.of(category));
 
+        LocalDateTime before = LocalDateTime.now();
         ShoppingItemDto result = service.postShoppingItem(dto);
+        LocalDateTime after = LocalDateTime.now();
 
         assertThat(existing.getItemName()).isEqualTo("New");
         assertThat(existing.getAmount()).isEqualTo(2.0);
         assertThat(existing.isBought()).isTrue();
         assertThat(result.getModifyState()).isEqualTo(ModifyState.UPDATE);
         assertThat(result.getLocalId()).isEqualTo(100L);
+        // Regression: UPDATE must refresh saved_time, otherwise other clients
+        // filter the entity out during /synchronizeData (savedTime.isAfter check).
+        assertThat(existing.getSavedTime()).isNotNull();
+        assertThat(existing.getSavedTime()).isBetween(before, after);
+        assertThat(result.getSavedTime()).isEqualTo(existing.getSavedTime());
     }
 
     @Test

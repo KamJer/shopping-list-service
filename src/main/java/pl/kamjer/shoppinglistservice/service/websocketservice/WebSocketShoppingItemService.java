@@ -85,6 +85,7 @@ public class WebSocketShoppingItemService extends WebsocketCustomService {
                 shoppingItem.setLocalShoppingItemId(shoppingItemDto.getLocalId());
                 shoppingItem.setLocalAmountTypeId(shoppingItemDto.getLocalAmountTypeId());
                 shoppingItem.setLocalCategoryId(shoppingItemDto.getLocalCategoryId());
+                shoppingItem.setSavedTime(savedTime);
                 return shoppingEntityMapper.toShoppingItemDto(shoppingItem, ModifyState.UPDATE, savedTime);
             } else {
                 throw new NoResourcesFoundException("Such Amount Type or Category does not exist");
