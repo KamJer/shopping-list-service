@@ -233,20 +233,11 @@ server → {
 | `/{userName}/putCategory` | client → server | Create a new category |
 | `/{userName}/postCategory` | client → server | Update an existing category |
 | `/{userName}/deleteCategory` | client → server | Soft‑delete a category (cascades to items) |
-| `/{userName}/putShoppingItem` | client → server | Create a new shopping item (server-side merge of duplicates) |
+| `/{userName}/putShoppingItem` | client → server | Create a new shopping item |
 | `/{userName}/postShoppingItem` | client → server | Update an existing shopping item |
 | `/{userName}/deleteShoppingItem` | client → server | Soft‑delete a shopping item |
 
 All CRUD topics expect the BODY to contain the respective DTO (see schemas below).
-
-> **Duplicate merge on item creation:** when a new shopping item is created via
-> `putShoppingItem`, the server looks for an existing **non-deleted** item of the same user
-> with the same amount type and the same name after normalization (`trim` + lower case).
-> If one exists, the amounts are summed into it (its `savedTime` is refreshed) and the
-> response carries `modifyState: UPDATE` with the existing `shoppingItemId`, so all clients
-> receive the merged item instead of a duplicate. If no match exists, a new item is created
-> as usual. This mirrors the deduplication rule previously implemented only in the web
-> client for items added from recipes.
 
 ### 5. Data types – JSON schemas
 

@@ -21,7 +21,6 @@ import pl.kamjer.shoppinglistservice.repository.ShoppingItemRepository;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -56,10 +55,6 @@ public class WebSocketShoppingItemService extends WebsocketCustomService {
         if (shoppingItemDto.getShoppingItemId() > 0) {
             throw new IllegalArgumentException("PUT does not support updates. Use POST instead.");
         }
-        Optional<ShoppingItem> mergeCandidate = findMergeCandidate(user, shoppingItemDto);
-        if (mergeCandidate.isPresent()) {
-            return mergeIntoExisting(shoppingItemDto, mergeCandidate.get(), savedTime);
-        }
         ShoppingItem shoppingItem =
                 shoppingItemResolver.resolve(user, new HashMap<>(), new HashMap<>(), shoppingItemDto, savedTime);
         shoppingItem.setUserName(user.getUserName());
@@ -69,37 +64,6 @@ public class WebSocketShoppingItemService extends WebsocketCustomService {
         shoppingItem.setLocalCategoryId(shoppingItemDto.getLocalCategoryId());
         shoppingItem.setSavedTime(savedTime);
         return shoppingEntityMapper.toShoppingItemDto(shoppingItem, ModifyState.UPDATE, savedTime);
-    }
-
-    /**
-     * Looks for an existing, non-deleted item of the same user that matches the new item by
-     * normalized name (trim + lower case) and amount type — the same deduplication rule the
-     * web client applies when adding items coming from recipes.
-     */
-    private Optional<ShoppingItem> findMergeCandidate(User user, ShoppingItemDto shoppingItemDto) {
-        String normalizedName = normalizeItemName(shoppingItemDto.getItemName());
-        return shoppingItemRepository.findAllByUserNameAndDeletedFalse(user.getUserName())
-                .stream()
-                .filter(item -> normalizeItemName(item.getItemName()).equals(normalizedName))
-                .filter(item -> item.getItemAmountType() != null
-                        && item.getItemAmountType().getAmountTypeId() == shoppingItemDto.getItemAmountTypeId())
-                .findFirst();
-    }
-
-    private ShoppingItemDto mergeIntoExisting(ShoppingItemDto shoppingItemDto, ShoppingItem item,
-                                              LocalDateTime savedTime) {
-        double currentAmount = item.getAmount() == null ? 0.0 : item.getAmount();
-        double addedAmount = shoppingItemDto.getAmount() == null ? 0.0 : shoppingItemDto.getAmount();
-        item.setAmount(currentAmount + addedAmount);
-        item.setLocalShoppingItemId(shoppingItemDto.getLocalId());
-        item.setLocalAmountTypeId(shoppingItemDto.getLocalAmountTypeId());
-        item.setLocalCategoryId(shoppingItemDto.getLocalCategoryId());
-        item.setSavedTime(savedTime);
-        return shoppingEntityMapper.toShoppingItemDto(item, ModifyState.UPDATE, savedTime);
-    }
-
-    private static String normalizeItemName(String name) {
-        return name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
     }
 
     @Transactional
