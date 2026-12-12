@@ -7,14 +7,12 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import pl.kamjer.shoppinglistservice.model.ShoppingItem;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface ShoppingItemRepository extends JpaRepository<ShoppingItem, Long> {
     Optional<ShoppingItem> findShoppingItemByUserNameAndShoppingItemId(String userName, Long shoppingItemId);
-    List<ShoppingItem> findBySavedTimeBeforeAndBoughtIsTrue(LocalDateTime deleteTime);
     List<ShoppingItem> findByUserName(String userName);
 
     // Bulk UPDATE omija persistence context Hibernate. flushAutomatically wymusza flush przed query

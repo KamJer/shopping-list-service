@@ -10,7 +10,6 @@ Part of a microservice ecosystem including an auth service, recipe service, Andr
 - **CRUD operations** – create, update, and soft-delete shopping items, categories, and amount types via WebSocket
 - **Cascade deletes** – deleting an amount type or category soft-deletes all associated shopping items
 - **HTTP exception logging** – clients submit structured error payloads to `POST /exception` for server-side logging
-- **Scheduled cleanup** – daily soft-deletion of bought items older than one month (requires `@EnableScheduling`)
 - **MapStruct mapping** – entity↔DTO conversion with automatic ID resolution and reference handling
 - **Virtual threads** – Java 21 virtual threads enabled
 
@@ -26,7 +25,6 @@ Layered Spring Boot application.
 | Migrations | Flyway (`classpath:db/migration`) |
 | Mapping | MapStruct + Lombok |
 | Auth delegation | RestClient → ShoppingSecService (`user.service.base-url`) |
-| Scheduling | `@Scheduled` (enabled via `@EnableScheduling`) |
 | Build | Maven 3.8+, `spring-boot-maven-plugin` |
 
 ## Ecosystem (microservices)
@@ -386,12 +384,6 @@ Managed by Flyway migration `V1__create_tables.sql`.
 | `shopping_item` | `shopping_item_id` PK, `user_name`, `item_name`, `amount`, `bought`, `amount_type_id` (FK), `category_id` (FK), `saved_time`, `deleted` |
 
 All foreign key relationships are JPA-only (no database-level constraints).
-
-## Scheduled job
-
-- **`ScheduledJob.deleteOldData()`** runs daily at 12:00 server time
-- Soft-deletes (`deleted = true`) shopping items where `bought = true` and `savedTime` is older than one month
-- Enabled by `@EnableScheduling` on `ShoppingListServiceApplication`
 
 ## Tests
 
