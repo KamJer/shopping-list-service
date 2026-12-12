@@ -26,6 +26,7 @@ import pl.kamjer.shoppinglistservice.repository.CategoryRepository;
 import pl.kamjer.shoppinglistservice.repository.ShoppingItemRepository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -109,6 +110,94 @@ class WebSocketShoppingItemServiceTest {
         assertThat(result.getLocalId()).isEqualTo(100L);
         assertThat(result.getLocalAmountTypeId()).isEqualTo(10L);
         assertThat(result.getLocalCategoryId()).isEqualTo(20L);
+    }
+
+    @Test
+    void putShoppingItem_whenMatchingItemExists_mergesAmountAndReturnsUpdate() {
+        AmountType amountType = AmountType.builder().amountTypeId(1L).typeName("kg").build();
+        Category category = Category.builder().categoryId(2L).categoryName("Food").build();
+        ShoppingItem existing = ShoppingItem.builder()
+                .shoppingItemId(10L)
+                .userName("tester")
+                .itemAmountType(amountType)
+                .itemCategory(category)
+                .itemName("  Milk ")
+                .amount(1.0)
+                .bought(true)
+                .deleted(false)
+                .savedTime(LocalDateTime.of(2020, 1, 1, 0, 0))
+                .build();
+
+        ShoppingItemDto dto = ShoppingItemDto.builder()
+                .itemName("milk")
+                .amount(2.0)
+                .itemAmountTypeId(1L)
+                .itemCategoryId(2L)
+                .localId(100L)
+                .localAmountTypeId(10L)
+                .localCategoryId(20L)
+                .modifyState(ModifyState.UPDATE)
+                .build();
+
+        when(shoppingItemRepository.findAllByUserNameAndDeletedFalse("tester"))
+                .thenReturn(List.of(existing));
+
+        LocalDateTime before = LocalDateTime.now();
+        ShoppingItemDto result = service.putShoppingItem(dto);
+        LocalDateTime after = LocalDateTime.now();
+
+        assertThat(existing.getAmount()).isEqualTo(3.0);
+        assertThat(result.getModifyState()).isEqualTo(ModifyState.UPDATE);
+        assertThat(result.getShoppingItemId()).isEqualTo(10L);
+        assertThat(result.getLocalId()).isEqualTo(100L);
+        assertThat(existing.getSavedTime()).isBetween(before, after);
+        assertThat(result.getSavedTime()).isEqualTo(existing.getSavedTime());
+
+        verify(shoppingItemResolver, never()).resolve(any(), anyMap(), anyMap(), any(), any());
+        verify(shoppingItemRepository, never()).save(any());
+    }
+
+    @Test
+    void putShoppingItem_whenAmountTypeDiffers_createsNewItem() {
+        AmountType amountType = AmountType.builder().amountTypeId(1L).typeName("kg").build();
+        Category category = Category.builder().categoryId(2L).categoryName("Food").build();
+        ShoppingItem existing = ShoppingItem.builder()
+                .shoppingItemId(10L)
+                .userName("tester")
+                .itemAmountType(amountType)
+                .itemCategory(category)
+                .itemName("Milk")
+                .amount(1.0)
+                .deleted(false)
+                .build();
+
+        ShoppingItem resolved = ShoppingItem.builder()
+                .userName("tester")
+                .itemAmountType(amountType)
+                .itemCategory(category)
+                .itemName("milk")
+                .amount(2.0)
+                .build();
+
+        ShoppingItemDto dto = ShoppingItemDto.builder()
+                .itemName("milk")
+                .amount(2.0)
+                .itemAmountTypeId(3L)
+                .itemCategoryId(2L)
+                .localId(100L)
+                .modifyState(ModifyState.UPDATE)
+                .build();
+
+        when(shoppingItemRepository.findAllByUserNameAndDeletedFalse("tester"))
+                .thenReturn(List.of(existing));
+        when(shoppingItemResolver.resolve(any(), anyMap(), anyMap(), any(), any())).thenReturn(resolved);
+        when(shoppingItemRepository.save(any())).then(returnsFirstArg());
+
+        service.putShoppingItem(dto);
+
+        assertThat(existing.getAmount()).isEqualTo(1.0);
+        verify(shoppingItemResolver).resolve(eq(USER), anyMap(), anyMap(), eq(dto), any());
+        verify(shoppingItemRepository).save(resolved);
     }
 
     @Test

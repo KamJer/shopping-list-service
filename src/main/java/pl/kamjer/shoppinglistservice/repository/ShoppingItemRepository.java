@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface ShoppingItemRepository extends JpaRepository<ShoppingItem, Long> {
     Optional<ShoppingItem> findShoppingItemByUserNameAndShoppingItemId(String userName, Long shoppingItemId);
     List<ShoppingItem> findByUserName(String userName);
+    List<ShoppingItem> findAllByUserNameAndDeletedFalse(String userName);
 
     // Bulk UPDATE omija persistence context Hibernate. flushAutomatically wymusza flush przed query
     // (nie gubi wcześniejszych zmian), clearAutomatically czyści context po query (eliminuje ryzyko
