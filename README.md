@@ -5,7 +5,7 @@ Part of a microservice ecosystem including an auth service, recipe service, Andr
 
 ## Features
 
-- **JWT authentication** – token passed as `token` query parameter on HTTP and WebSocket connections; validation delegated to ShoppingSecService
+- **JWT authentication** – token accepted via `Authorization: Bearer` header **or** `token` query parameter on HTTP and WebSocket connections; validation delegated to ShoppingSecService
 - **Full-data WebSocket sync** – bidirectional synchronization with dirty-flag conflict detection
 - **CRUD operations** – create, update, and soft-delete shopping items, categories, and amount types via WebSocket
 - **Cascade deletes** – deleting an amount type or category soft-deletes all associated shopping items
@@ -20,7 +20,7 @@ Layered Spring Boot application.
 | Layer | Technology |
 |-------|-----------|
 | Web / WebSocket | Spring Web, Spring WebSocket (custom framed protocol) |
-| Security | Spring Security (stateless JWT via query parameter) |
+| Security | Spring Security (stateless JWT via `Authorization` header or `token` query parameter) |
 | Persistence | Spring Data JPA / Hibernate, MariaDB |
 | Migrations | Flyway (`classpath:db/migration`) |
 | Mapping | MapStruct + Lombok |
@@ -116,13 +116,32 @@ java -jar target/ShoppingListService-3.0.jar --spring.profiles.active=dev
 java -jar target/ShoppingListService-3.0.jar --spring.profiles.active=prod
 ```
 
+## Docker
+
+A multi-stage `Dockerfile` (Maven 3.9 build → `eclipse-temurin:21-jre-alpine` runtime) is included:
+
+```bash
+docker build -t shopping-list-service .
+docker run -d -p 5443:5443 \
+  -e DB_USERNAME=... -e DB_PASSWORD=... \
+  -e USER_SERVICE_BASE_URL=http://localhost:4443/user \
+  shopping-list-service
+```
+
+For a full local stack (all three backend services + the web frontend on one Docker network), use the `docker-compose.yml` at the repository root:
+
+```bash
+docker compose up -d --build
+docker compose down
+```
+
 ## REST API
 
 This service exposes minimal REST endpoints. Most operations go through WebSocket.
 
 | Method | Path | Auth | Request body | Response | Description |
 |--------|------|------|-------------|----------|-------------|
-| POST | `/exception` | JWT (`token` query param) | `ExceptionDto` JSON | `200 OK` | Logs client-side exceptions server‑side with user label |
+| POST | `/exception` | JWT (header or query param) | `ExceptionDto` JSON | `200 OK` | Logs client-side exceptions server‑side with user label |
 
 **`ExceptionDto` schema:**
 ```json
@@ -146,7 +165,7 @@ This is the primary interface of the service. All CRUD and synchronisation is do
 ws[s]://<host>:5443/ws?token=<JWT>
 ```
 
-The JWT access token is passed as a query parameter. The token is validated by delegating to [ShoppingSecService](https://github.com/KamJer/Shopping-security-service).
+The JWT access token is passed either as a `token` query parameter (browser clients, e.g. the Angular SPA) or in the `Authorization: Bearer` header (native clients, e.g. Android/OkHttp — browsers cannot set handshake headers, hence the query-param exception). If both channels are present with **different** tokens the handshake is rejected with `401`. The token is validated by delegating to [ShoppingSecService](https://github.com/KamJer/Shopping-security-service).
 
 > **Origin check:** configured via `setAllowedOriginPatterns` — wildcard (`*`) by default. Tighten for production.
 
